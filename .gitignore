@@ -26,3 +26,7 @@ frontend/dist/
 .claude/settings.local.json
 .DS_Store
 *.log
+
+# scripts/speech_check.py caches: generated voice clips and DEMAND noise (CC BY-SA, downloaded on first run)
+data/speech/
+data/noise/

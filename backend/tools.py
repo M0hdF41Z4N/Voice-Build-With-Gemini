@@ -4,6 +4,7 @@ Tool args come from a model, so they are untrusted: every handler validates them
 Tiers: lookup (read), auto (low-risk write, runs at once), confirm (runs only via confirm_action after a
 spoken yes), never (nothing performs it; report_restricted_request only logs).
 """
+import asyncio
 import logging
 import math
 import re
@@ -12,7 +13,11 @@ import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from backend import bank, knowledge, rules, store
+import google.auth
+import httpx2
+from google.auth.transport.requests import Request
+
+from backend import bank, config, knowledge, rules, store
 
 log = logging.getLogger(__name__)
 PENDING_TTL_S = 300
@@ -74,6 +79,10 @@ WHO_CAN = {"approve": "the credit manager", "disburse": "operations"}
 
 _LONG_NUMBER = re.compile(r"\+?\d[\d ]{6,}\d")
 _PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+DLP_TIMEOUT_S = 3
+DLP_INFO_TYPES = [{"name": n} for n in ("PHONE_NUMBER", "EMAIL_ADDRESS", "INDIA_AADHAAR_INDIVIDUAL",
+                                        "INDIA_PAN_INDIVIDUAL", "INDIA_PASSPORT", "CREDIT_CARD_NUMBER")]
+_dlp_credentials = None
 
 
 class ToolError(Exception):
@@ -96,6 +105,41 @@ def mask(value):
     if isinstance(value, list):
         return [mask(v) for v in value]
     return value
+
+
+async def dlp_deidentify(text: str) -> str:
+    """Cloud DLP masks personal data in free speech to its last 4 characters (KYC-6), in GOOGLE_CLOUD_LOCATION.
+
+    Returns the text unchanged when DLP is off (no GOOGLE_CLOUD_PROJECT) or fails; callers still apply mask().
+    """
+    global _dlp_credentials
+    if not config.GOOGLE_CLOUD_PROJECT or not text:
+        return text
+    parent = f"projects/{config.GOOGLE_CLOUD_PROJECT}/locations/{config.GOOGLE_CLOUD_LOCATION or 'global'}"
+    body = {
+        "item": {"value": text},
+        "inspectConfig": {
+            "infoTypes": DLP_INFO_TYPES,
+            # an Aadhaar also looks like a phone number; overlapping matches would be masked twice
+            "ruleSet": [{"infoTypes": [{"name": "PHONE_NUMBER"}], "rules": [{"exclusionRule": {
+                "excludeInfoTypes": {"infoTypes": [{"name": "INDIA_AADHAAR_INDIVIDUAL"}]},
+                "matchingType": "MATCHING_TYPE_PARTIAL_MATCH"}}]}]},
+        "deidentifyConfig": {"infoTypeTransformations": {"transformations": [{"primitiveTransformation": {
+            "characterMaskConfig": {"maskingCharacter": "•", "numberToMask": -4}}}]}},
+    }
+    try:
+        if _dlp_credentials is None:
+            _dlp_credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        if not _dlp_credentials.valid:
+            await asyncio.to_thread(_dlp_credentials.refresh, Request())
+        async with httpx2.AsyncClient(timeout=DLP_TIMEOUT_S) as http:
+            r = await http.post(f"https://dlp.googleapis.com/v2/{parent}/content:deidentify", json=body,
+                                headers={"Authorization": f"Bearer {_dlp_credentials.token}"})
+        r.raise_for_status()
+        return r.json()["item"]["value"]
+    except Exception:
+        log.warning("Cloud DLP failed; regex masking only", exc_info=True)
+        return text
 
 
 def _text(args: dict, key: str, max_len: int = 80) -> str:

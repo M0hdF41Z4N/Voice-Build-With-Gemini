@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from backend import bank, store, tools
+from backend.session import Session
 
 DEMO = json.loads((Path(__file__).parents[2] / "data" / "demo.json").read_text())
 
@@ -131,6 +132,34 @@ def test_whatsapp_shows_only_last_4(core):
         assert "9000004821" not in text and "+91" not in text
     assert tools.mask("call +91 90000 04821, PAN ABCDE1234F") == "call •••• 4821, PAN •••• 234F"
     assert tools.mask({"file": "HL-2026-0412", "date": "2026-09-20"}) == {"file": "HL-2026-0412", "date": "2026-09-20"}
+
+
+def test_saved_transcript_goes_through_dlp_then_regex(monkeypatch):
+    saved = []
+
+    async def fake_dlp(text):
+        return text.replace("ramesh.k@example.com", "••••.com")
+
+    async def fake_audit(session_id, kind, payload):
+        saved.append((kind, payload["text"]))
+
+    monkeypatch.setattr(tools, "dlp_deidentify", fake_dlp)
+    monkeypatch.setattr(store, "audit", fake_audit)
+    event = {"type": "transcript", "role": "officer", "final": True, "text": "mail ramesh.k@example.com, call 90000 04821"}
+    asyncio.run(Session(None)._audit_transcript(event))
+    assert saved == [("transcript", "mail ••••.com, call •••• 4821")]
+
+
+def test_dlp_failure_leaves_text_for_regex(monkeypatch):
+    def no_credentials(**_):
+        raise RuntimeError("no credentials")
+
+    monkeypatch.setattr(tools.config, "GOOGLE_CLOUD_PROJECT", "")
+    assert asyncio.run(tools.dlp_deidentify("PAN ABCDE1234F")) == "PAN ABCDE1234F"  # DLP off
+    monkeypatch.setattr(tools.config, "GOOGLE_CLOUD_PROJECT", "test-project")
+    monkeypatch.setattr(tools, "_dlp_credentials", None)
+    monkeypatch.setattr(tools.google.auth, "default", no_credentials)
+    assert asyncio.run(tools.dlp_deidentify("PAN ABCDE1234F")) == "PAN ABCDE1234F"
 
 
 def test_submit_for_approval_prechecks(core):

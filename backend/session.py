@@ -1,4 +1,5 @@
 """Per-connection state and the brain contract: the only seam between this code and backend/live.py."""
+import asyncio
 import json
 import logging
 import secrets
@@ -19,6 +20,7 @@ class Session:
         self.id = secrets.token_hex(6)
         self.ws = ws
         self.pending: dict = {}  # confirm-tier actions of this session only
+        self.background: set[asyncio.Task] = set()  # audit writes in flight; held so they aren't garbage-collected
         self.tool_declarations = tools.DECLARATIONS
 
     @property
@@ -53,11 +55,15 @@ class Session:
         await self.ws.send_bytes(pcm)
 
     async def emit(self, event: dict) -> None:
-        """JSON event to the browser (masked, KYC-6). Final transcripts and turn_end also go to audit_log."""
-        event = tools.mask(event)
-        await self.ws.send_json(event)
-        if event.get("type") == "turn_end" or (event.get("type") == "transcript" and event.get("final")):
-            await self._audit(event["type"], event)
+        """JSON event to the browser (masked, KYC-6). Final transcripts (via Cloud DLP) and turn_end also go to audit_log."""
+        await self.ws.send_json(tools.mask(event))
+        if event.get("type") == "turn_end":
+            await self._audit("turn_end", tools.mask(event))
+        elif event.get("type") == "transcript" and event.get("final"):
+            # off the voice path: a DLP round trip must not delay Saathi's next words
+            task = asyncio.create_task(self._audit_transcript(event))
+            self.background.add(task)
+            task.add_done_callback(self.background.discard)
 
     async def call_tool(self, name: str, args: dict) -> dict:
         """Validate, run, apply the tier, emit a `tool` event, audit; returns the dict to give back to the model."""
@@ -65,6 +71,9 @@ class Session:
         await self.ws.send_json({"type": "tool", **event})
         await self._audit("tool", event)
         return event["result"]
+
+    async def _audit_transcript(self, event: dict) -> None:
+        await self._audit("transcript", tools.mask({**event, "text": await tools.dlp_deidentify(event["text"])}))
 
     async def _audit(self, kind: str, payload: dict) -> None:
         try:
