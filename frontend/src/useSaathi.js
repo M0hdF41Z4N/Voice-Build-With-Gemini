@@ -69,15 +69,14 @@ function reducer(state, a) {
   }
 }
 
-export function useSaathi(code) {
+export function useSaathi() {
   const [state, dispatch] = useReducer(reducer, initial)
   const ws = useRef(null)
 
   const connect = useCallback(() => {
-    if (!code) return
     dispatch({ type: 'connecting' })
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    const sock = new WebSocket(`${proto}://${location.host}/ws?code=${encodeURIComponent(code)}`)
+    const sock = new WebSocket(`${proto}://${location.host}/ws`)
     sock.binaryType = 'arraybuffer'
     sock.onopen = () => dispatch({ type: 'open' })
     sock.onclose = (e) => {
@@ -93,7 +92,7 @@ export function useSaathi(code) {
       dispatch(event)
     }
     ws.current = sock
-  }, [code])
+  }, [])
 
   useEffect(() => {
     connect()
@@ -128,11 +127,11 @@ export function useSaathi(code) {
   }, [state.micOn])
 
   const reset = useCallback(async () => {
-    const res = await fetch('/api/reset', { method: 'POST', headers: { 'X-Access-Code': code } })
+    const res = await fetch('/api/reset', { method: 'POST' })
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? `Reset failed (${res.status})`)
     stopAll()
     dispatch({ type: 'clear' })
-  }, [code])
+  }, [])
 
   return { state, sendText, toggleMic, reset, reconnect: connect }
 }

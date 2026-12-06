@@ -14,7 +14,6 @@ def _required(name: str) -> str:
 
 
 BRAIN = os.environ.get("BRAIN", "stub")
-ACCESS_CODE = _required("ACCESS_CODE")
 DATABASE_URL = _required("DATABASE_URL")
 
 FINERACT_URL = _required("FINERACT_URL")

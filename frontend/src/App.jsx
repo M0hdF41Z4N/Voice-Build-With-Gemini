@@ -1,37 +1,16 @@
-// Access gate → Tabs: "Live desk" | "Session log", with the reset button and the metrics footer.
+// Tabs: "Live desk" | "Session log", with the reset button and the metrics footer. No access code: judges open the link directly.
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Card, Flex, Input, Layout, Statistic, Tabs, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Flex, Layout, Statistic, Tabs, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import Desk from './Desk.jsx'
 import SessionLog from './SessionLog.jsx'
 import { useSaathi } from './useSaathi.js'
 
-const CODE_KEY = 'saathi-access-code'
-
-function Gate({ error, onEnter }) {
-  const [code, setCode] = useState('')
-  return (
-    <Flex justify="center" align="center" style={{ minHeight: '70vh' }}>
-      <Card title="Saathi · voice co-pilot for home-loan officers" style={{ width: 380, maxWidth: '100%' }}>
-        <Flex vertical gap={12}>
-          {error && <Alert type="error" showIcon title={error} />}
-          <Input.Password placeholder="Access code" value={code} onChange={(e) => setCode(e.target.value)}
-            onPressEnter={() => code && onEnter(code)} aria-label="Access code" autoFocus />
-          <Button type="primary" disabled={!code} onClick={() => onEnter(code)}>Enter</Button>
-        </Flex>
-      </Card>
-    </Flex>
-  )
-}
-
-function Live({ code, onWrongCode }) {
+function Live() {
   const { message } = AntApp.useApp()
-  const { state, sendText, toggleMic, reset, reconnect } = useSaathi(code)
+  const { state, sendText, toggleMic, reset, reconnect } = useSaathi()
   const [resetting, setResetting] = useState(false)
 
-  useEffect(() => {
-    if (state.closeCode === 4401) onWrongCode()
-  }, [state.closeCode, onWrongCode])
   useEffect(() => {
     if (state.error) message.error(state.error.message)
   }, [state.error, message])
@@ -57,7 +36,7 @@ function Live({ code, onWrongCode }) {
           <Typography.Title level={3} style={{ margin: 0 }}>Saathi</Typography.Title>
           <Button icon={<ReloadOutlined />} loading={resetting} onClick={doReset}>Reset demo</Button>
         </Flex>
-        {state.status === 'closed' && state.closeCode !== 4401 && (
+        {state.status === 'closed' && (
           <Alert type="warning" showIcon style={{ marginBottom: 12 }}
             title={state.closeCode === 4429 ? 'Too many sessions, try again shortly' : 'Session ended'}
             action={<Button size="small" onClick={reconnect}>Reconnect</Button>} />
@@ -82,26 +61,9 @@ function Live({ code, onWrongCode }) {
 }
 
 export default function App() {
-  const [code, setCode] = useState(() => sessionStorage.getItem(CODE_KEY) ?? '')
-  const [error, setError] = useState(null)
-  const enter = (value) => {
-    sessionStorage.setItem(CODE_KEY, value)
-    setError(null)
-    setCode(value)
-  }
-  const wrongCode = () => {
-    sessionStorage.removeItem(CODE_KEY)
-    setError('Wrong access code')
-    setCode('')
-  }
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      {code ? <Live code={code} onWrongCode={wrongCode} /> : (
-        <>
-          <Gate error={error} onEnter={enter} />
-          <Layout.Footer style={{ textAlign: 'center' }}><Tag color="orange">Synthetic demo data</Tag></Layout.Footer>
-        </>
-      )}
+      <Live />
     </Layout>
   )
 }

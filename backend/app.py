@@ -1,12 +1,11 @@
 """FastAPI app: GET /healthz, POST /api/reset, WS /ws, and the built frontend."""
 import asyncio
-import hmac
 import importlib
 import json
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from starlette.websockets import WebSocketState
 
@@ -23,19 +22,13 @@ active_sessions = 0
 app = FastAPI(title="Saathi")
 
 
-def code_ok(code: str | None) -> bool:
-    return hmac.compare_digest((code or "").encode(), config.ACCESS_CODE.encode())
-
-
 @app.get("/healthz")
 async def healthz() -> dict:
     return {"ok": True, "brain": config.BRAIN}
 
 
 @app.post("/api/reset")
-async def reset(x_access_code: str | None = Header(default=None)) -> dict:
-    if not code_ok(x_access_code):
-        raise HTTPException(401, "Wrong access code")
+async def reset() -> dict:
     try:
         await bank.reset_demo(DEMO["customers"])
         await store.reset()
@@ -46,12 +39,10 @@ async def reset(x_access_code: str | None = Header(default=None)) -> dict:
 
 
 @app.websocket("/ws")
-async def ws(websocket: WebSocket, code: str = "") -> None:
+async def ws(websocket: WebSocket) -> None:
+    # no access code (judges open the link directly): MAX_SESSIONS and MAX_SESSION_MIN are what cap Gemini spend
     global active_sessions
     await websocket.accept()  # accept first so the browser sees the close code
-    if not code_ok(code):
-        await websocket.close(4401, "Wrong access code")
-        return
     if active_sessions >= config.MAX_SESSIONS:
         await websocket.close(4429, "Too many sessions")
         return
