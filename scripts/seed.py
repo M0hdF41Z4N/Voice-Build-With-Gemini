@@ -5,6 +5,7 @@
 """
 import asyncio
 import json
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ DEMO = json.loads((Path(__file__).resolve().parent.parent / "data" / "demo.json"
 SLOW = 60  # first-time admin calls (datatables, products) can take a while
 DATES = {"locale": "en", "dateFormat": "yyyy-MM-dd"}
 DATATABLES = [
-    {"datatableName": "saathi_file", "apptableName": "m_client", "multiRow": False, "columns": [
+    {"datatableName": "saathi_file", "apptableName": "m_client", "entitySubType": "PERSON", "multiRow": False, "columns": [
         {"name": "file_id", "type": "String", "length": 20, "mandatory": True},
         {"name": "employment", "type": "String", "length": 20, "mandatory": True},
         {"name": "credit_score", "type": "Number", "mandatory": True},
@@ -30,7 +31,7 @@ DATATABLES = [
         {"name": "address_differs", "type": "Boolean", "mandatory": True},
         {"name": "stage", "type": "String", "length": 40, "mandatory": True},
     ]},
-    {"datatableName": "saathi_document", "apptableName": "m_client", "multiRow": True, "columns": [
+    {"datatableName": "saathi_document", "apptableName": "m_client", "entitySubType": "PERSON", "multiRow": True, "columns": [
         {"name": "doc_type", "type": "String", "length": 30, "mandatory": True},
         {"name": "period", "type": "String", "length": 20, "mandatory": False},
         {"name": "doc_date", "type": "Date", "mandatory": True},
@@ -45,6 +46,11 @@ ROLES = {
     "Saathi Officer": OFFICER_PERMISSIONS,
     "Credit Manager": OFFICER_PERMISSIONS + ["APPROVE_LOAN", "REJECT_LOAN"],
 }
+
+
+def strong_password() -> str:
+    """Fineract's policy: upper, lower, digit, symbol, no character twice in a row (squeezed out of the hex)."""
+    return "Fx-" + re.sub(r"(.)\1+", r"\1", secrets.token_hex(12)) + "-7q"
 
 
 async def wait_for_fineract() -> None:
@@ -117,7 +123,7 @@ async def ensure_users(roles: dict[str, int]) -> None:
     for username, role, password in [
         (config.FINERACT_USER, "Saathi Officer", config.FINERACT_PASSWORD),
         # Nobody logs in as credit_manager in the demo; an admin can set its password when a human approves.
-        ("credit_manager", "Credit Manager", secrets.token_urlsafe(16)),
+        ("credit_manager", "Credit Manager", strong_password()),
     ]:
         if username in users:
             if username == config.FINERACT_USER:  # keep it in step with .env
