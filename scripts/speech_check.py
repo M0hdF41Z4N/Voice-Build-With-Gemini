@@ -70,7 +70,8 @@ def clip(index: int, case_id: str, text: str) -> bytes:
         from google import genai
         from google.genai import types
         voice = types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=VOICES[index % len(VOICES)]))
-        reply = genai.Client(vertexai=True, location="global").models.generate_content(
+        client = genai.Client(vertexai=True, location="global")  # keep a reference: a dropped Client closes its HTTP pool
+        reply = client.models.generate_content(
             model=TTS_MODEL, contents=f"Say naturally, like a busy bank officer asking a colleague: {text}",
             config=types.GenerateContentConfig(response_modalities=["AUDIO"], speech_config=types.SpeechConfig(voice_config=voice)))
         pcm24 = reply.candidates[0].content.parts[0].inline_data.data  # PCM16 24 kHz mono
