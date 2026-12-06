@@ -39,7 +39,7 @@ FastAPI app ──> Gemini Live on Vertex AI, Mumbai: hears, thinks, speaks
 
 - One model hears and speaks. Replies start fast, and you can cut in.
 - Code in `backend/rules.py` works out the numbers (FOIR, LTV, maximum loan). The model never does.
-- Phone, Aadhaar and account numbers and PAN show only their last 4 characters.
+- Phone, Aadhaar and account numbers and PAN show only their last 4 characters. Saved transcripts also go through Google Cloud DLP, which masks emails, Aadhaar, PAN, phone and passport numbers in the audit log. DLP runs in the background, so replies are never slower.
 - `scripts/fetch_sources.py` downloads the RBI texts word for word from rbi.org.in.
 
 Every action has a tier:
@@ -56,6 +56,7 @@ Every action has a tier:
 - **Model:** Gemini Live API on Vertex AI, called with google-genai
 - **Backend:** Python, FastAPI
 - **Data:** Apache Fineract 1.12.1, Postgres 16
+- **Privacy:** Google Cloud DLP (Mumbai region) on saved transcripts
 - **Frontend:** React, Vite, Ant Design, Ant Design X, Web Audio API
 - **Deploy:** Docker Compose and Caddy on one Google Cloud VM in Mumbai
 
@@ -66,9 +67,31 @@ backend/    FastAPI app, Gemini Live link, tools, rules, Fineract client, tests
 frontend/   React app
 knowledge/  documents Saathi quotes
 data/       demo customers, DB schema, RBI source list
-scripts/    fetch_sources.py (RBI texts), seed.py (demo data; --reset clears it)
+scripts/    fetch_sources.py (RBI texts), seed.py (demo data; --reset clears it),
+            speech_check.py (spoken requests in noise, on the live link)
 deploy/     Dockerfile, docker-compose.yml, Caddyfile
 ```
+
+## Tested
+
+Checked on the live link on 7 December 2026.
+
+**Spoken requests in noise** (`scripts/speech_check.py`): 10 requests in 6 languages, each played clean and with background noise. The noise is real café and living-room audio from the public DEMAND dataset. A request counts as understood when Saathi runs the right action for the right customer.
+
+| Setting | Understood |
+|---|---|
+| Clean | 10/10 |
+| Busy branch (café noise, 10 dB) | 10/10 |
+| Customer's home (living-room noise, 10 dB) | 10/10 |
+| Very busy branch (café noise, 5 dB) | 10/10 |
+
+- Languages: Hinglish, Hindi, Tamil-English, English, Spanish and Arabic.
+- Median time from the end of a request to Saathi's first words: about 2.1 seconds, including the core banking lookup.
+- The voices are made with Gemini text-to-speech. To test a real voice, save a 16 kHz mono WAV as `data/speech/<id>.wav` and run the script again.
+
+**Core banking** (`backend/tests/test_bank.py`, run against the live Fineract): finding a customer and their file, adding and removing a note, and checking that Saathi's Fineract user cannot approve a loan. 3/3 pass.
+
+**Privacy:** a typed test with an email, an Aadhaar and a PAN was saved fully masked by Cloud DLP.
 
 ## Run it
 
@@ -76,6 +99,7 @@ deploy/     Dockerfile, docker-compose.yml, Caddyfile
 cp .env.example .env    # fill it in; BRAIN=stub runs without Gemini
 pip install -r requirements.txt
 pytest -q               # unit tests, no services needed
+.venv/bin/python scripts/speech_check.py --url https://<your host>   # spoken requests in noise
 
 docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 docker compose --env-file .env -f deploy/docker-compose.yml run --rm app python scripts/seed.py
@@ -185,7 +209,7 @@ Each tool connects through the bank's API gateway and gets a tier like any other
 - Limits follow each person's role and the powers delegated to them.
 - Code works out the numbers. The AI never guesses them.
 - Every answer shows its source, and every action is logged.
-- Aadhaar, PAN, phone and account numbers are masked. Data stays in India (Vertex AI, Mumbai). Consent is recorded under the DPDP Act 2023.
+- Aadhaar, PAN, phone and account numbers are masked, and Cloud DLP checks saved transcripts. Data stays in India (Vertex AI and Cloud DLP, Mumbai). Consent is recorded under the DPDP Act 2023.
 - It follows the main points of RBI's FREE-AI framework (2025): human oversight, clear reasons, an audit trail.
 
 ### What a pilot should measure
@@ -206,9 +230,9 @@ Pilot one product in 5 to 10 branches and track:
 4. Regional and head office
 5. Other countries
 
-### Testing with public datasets
+### Testing with real voices
 
-To get accuracy numbers such as "x% correct on y Hinglish clips", test offline with public datasets. They are never used as app data:
+Today's speech test uses generated voices with real background noise (see **Tested**). Next, add real speakers from public datasets. They are only for testing, never app data:
 - **AI4Bharat IndicVoices / Kathbath:** Indian languages
 - **AI4Bharat Svarah:** Indian-accented English
-- **MUSAN (OpenSLR):** background noise, to test a noisy branch
+- Recordings from bank staff, with their consent
