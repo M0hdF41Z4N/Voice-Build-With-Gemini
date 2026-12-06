@@ -4,7 +4,6 @@ A voice assistant for bank loan officers in India. The officer asks in the langu
 
 Built for the Google Cloud "Build with Gemini" hackathon.
 
-**Live demo:** https://34.14.195.194.sslip.io
 
 No login is needed. All the customers are made up. Everyone using the link shares the same data, so **Reset demo** clears it for everyone.
 
