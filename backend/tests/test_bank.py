@@ -32,6 +32,7 @@ def test_search_ramesh():
     assert c["mobile_last4"] == "4821" and c["dob"] == "1987-06-15"
     f = run(bank.get_file(c["client_id"]))
     assert (f["file_id"], f["credit_score"], f["address_differs"]) == ("HL-2026-0412", 762, True)
+    assert run(bank.get_file(client_id("Fatima")))["address_differs"] is False  # not the truthy string "false"
     assert run(bank.find_clients("ramesh kumar")) == [c]
     assert run(bank.find_clients("kumar")) == []
     docs = run(bank.get_documents(c["client_id"]))

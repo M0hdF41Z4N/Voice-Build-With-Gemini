@@ -84,7 +84,9 @@ async def get_file(client_id: int) -> dict:
     rows = await request("GET", f"/datatables/saathi_file/{client_id}")
     if not rows:
         raise FineractError(404, f"no saathi_file row for client {client_id}")
-    return {k: rows[0].get(k) for k in FILE_FIELDS}
+    file = {k: rows[0].get(k) for k in FILE_FIELDS}
+    file["address_differs"] = file["address_differs"] in (True, "true")  # Fineract on Postgres returns "true"/"false"
+    return file
 
 
 async def get_documents(client_id: int) -> list[dict]:
