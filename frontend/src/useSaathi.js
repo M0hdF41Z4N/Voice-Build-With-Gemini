@@ -11,6 +11,7 @@ const initial = {
   tools: [], // tool events in arrival order, each with id (shared counter with turns) and ex
   pending: null,
   customer: null,
+  customers: [], // the officer's loan files for the sidebar: {name, file_id, stage, requested_amount_inr}
   metrics: { firstWordsMs: null, costUsd: null, turnCount: 0 },
   turnEnds: [], // {ex, firstWordsMs, costUsd, language}
   error: null, // {id, message}: latest server or mic error, shown once by the UI
@@ -21,7 +22,7 @@ let nextId = 1
 function reducer(state, a) {
   switch (a.type) {
     case 'connecting':
-      return { ...initial, status: 'connecting' }
+      return { ...initial, status: 'connecting', customers: state.customers }
     case 'open':
       return { ...state, status: 'live' }
     case 'closed':
@@ -29,7 +30,9 @@ function reducer(state, a) {
     case 'mic':
       return { ...state, micOn: a.on }
     case 'clear':
-      return { ...initial, status: state.status }
+      return { ...initial, status: state.status, customers: state.customers }
+    case 'customers':
+      return { ...state, customers: a.list }
     case 'transcript': {
       const turns = [...state.turns]
       const last = turns.findLastIndex((t) => t.role === a.role)
@@ -73,8 +76,21 @@ export function useSaathi() {
   const [state, dispatch] = useReducer(reducer, initial)
   const ws = useRef(null)
 
+  const loadCustomers = useCallback(async () => {
+    const res = await fetch('/api/customers').catch(() => null)
+    if (res?.ok) dispatch({ type: 'customers', list: await res.json() })
+    else dispatch({ type: 'error', message: 'Customer list unavailable: the bank system did not answer' })
+  }, [])
+
+  // also "New session": close the old socket first so it frees its server slot (MAX_SESSIONS)
   const connect = useCallback(() => {
+    const old = ws.current
+    ws.current = null
+    old?.close()
+    stopMic()
+    stopAll()
     dispatch({ type: 'connecting' })
+    loadCustomers()
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const sock = new WebSocket(`${proto}://${location.host}/ws`)
     sock.binaryType = 'arraybuffer'
@@ -89,10 +105,11 @@ export function useSaathi() {
       if (e.data instanceof ArrayBuffer) return play(e.data)
       const event = JSON.parse(e.data)
       if (event.type === 'interrupted') stopAll()
+      if (event.type === 'tool' && event.status === 'submitted') loadCustomers() // the file's stage changed
       dispatch(event)
     }
     ws.current = sock
-  }, [])
+  }, [loadCustomers])
 
   useEffect(() => {
     connect()
@@ -131,7 +148,8 @@ export function useSaathi() {
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? `Reset failed (${res.status})`)
     stopAll()
     dispatch({ type: 'clear' })
-  }, [])
+    loadCustomers()
+  }, [loadCustomers])
 
   return { state, sendText, toggleMic, reset, reconnect: connect }
 }

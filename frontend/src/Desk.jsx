@@ -1,13 +1,15 @@
-// Live desk: conversation with a ThoughtChain of tool cards per turn, confirm card, chips, typed fallback, side panel.
+// Live desk: conversation with a ThoughtChain of tool cards per turn (or a welcome with the 10 suggestions while empty),
+// confirm card, suggestion chips, typed fallback, side panel.
 import { useState } from 'react'
-import { Badge, Button, Card, Col, ConfigProvider, Empty, Flex, Row, Tag, Tooltip, Typography } from 'antd'
-import { AudioMutedOutlined, AudioOutlined } from '@ant-design/icons'
-import { Bubble, Prompts, Sender, ThoughtChain } from '@ant-design/x'
+import { Button, Card, Col, ConfigProvider, Empty, Flex, Row, Tag, Tooltip, Typography } from 'antd'
+import { AudioMutedOutlined, AudioOutlined, BulbOutlined } from '@ant-design/icons'
+import { Bubble, Prompts, Sender, ThoughtChain, Welcome } from '@ant-design/x'
 import { ConfirmCard, CustomerFile, Sources, TIER_COLORS, TOOL_LABELS, ToolCard } from './cards.jsx'
 import { queries } from './queries.js'
 
 const { Text } = Typography
 const ARABIC = /[؀-ۿ]/
+const CHAT_HEIGHT = 'max(360px, calc(100vh - 250px))' // header, input and chip row stay in view
 const ROLES = {
   officer: { placement: 'end', variant: 'filled' },
   saathi: { placement: 'start', variant: 'outlined' },
@@ -71,47 +73,58 @@ function sessionActions(tools) {
   return actions
 }
 
-export default function Desk({ state, sendText, toggleMic }) {
+export default function Desk({ state, sendText, toggleMic, targets }) {
   const [draft, setDraft] = useState('')
   const [micBusy, setMicBusy] = useState(false) // waiting for mic permission: blocks a second click that would start a second capture
   const live = state.status === 'live'
   const sources = [...new Map(state.tools.flatMap((t) => t.result?.sources ?? []).map((s) => [s.id, s])).values()]
   const actions = sessionActions(state.tools)
-  const language = state.turnEnds.at(-1)?.language
+  const started = state.turns.length > 0 || state.tools.length > 0
+  const ask = ({ data }) => sendText(queries[Number(data.key)].text)
 
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={16}>
         <Flex vertical gap={12}>
-          <Flex gap={8} align="center" wrap>
-            <Badge status={live ? 'processing' : 'default'} text={live ? 'LIVE' : state.status} />
-            <Tag>{language ? `Language: ${language}` : 'Language: auto'}</Tag>
-            {state.micOn && <Tag color="green">Mic on · noise suppression</Tag>}
-          </Flex>
-          <Card size="small" styles={{ body: { padding: 8 } }}>
-            <Bubble.List role={ROLES} items={bubbles(state)} autoScroll style={{ height: 'max(320px, calc(100vh - 560px))' }} />
-            {!state.turns.length && <Empty description="Tap the mic and ask, or try a chip below." />}
-          </Card>
-          {/* mic + typing sit right under the conversation so both stay in view together */}
-          <Sender value={draft} onChange={setDraft} disabled={!live}
-            placeholder={state.micOn ? 'Listening… tap the mic to stop, or type here' : 'Tap the mic to talk, or type here (Enter to send)'}
-            onSubmit={(text) => { sendText(text); setDraft('') }}
-            prefix={
-              <Tooltip title={state.micOn ? 'Stop microphone' : 'Start microphone'}>
-                <Button shape="circle" size="large" type={state.micOn ? 'primary' : 'default'} danger={state.micOn}
-                  icon={state.micOn ? <AudioMutedOutlined /> : <AudioOutlined />} disabled={!live} loading={micBusy}
-                  aria-label={state.micOn ? 'Stop microphone' : 'Start microphone'} aria-pressed={state.micOn}
-                  onClick={async () => { setMicBusy(true); await toggleMic(); setMicBusy(false) }} />
-              </Tooltip>
-            } />
+          {started ? (
+            <Bubble.List role={ROLES} items={bubbles(state)} autoScroll style={{ height: CHAT_HEIGHT }} />
+          ) : (
+            <Flex vertical justify="center" gap={24} style={{ minHeight: CHAT_HEIGHT, padding: '16px 8px' }}>
+              <Welcome variant="borderless" title="Namaste, I'm Saathi"
+                description="Your voice co-pilot for home-loan files. Tap the mic and ask in any language mix, or start with a suggestion. Saathi reads the bank system and policy, and anything that sends or submits waits for your yes." />
+              <div ref={targets.chips}>
+                <Prompts title={<><BulbOutlined /> Try saying: the 10 demo questions, in order</>} wrap
+                  styles={{ item: { flex: '1 1 260px' } }}
+                  items={queries.map((q, i) => ({ key: String(i), label: q.label, description: q.text, disabled: !live }))}
+                  onItemClick={ask} />
+              </div>
+            </Flex>
+          )}
           {state.pending && <ConfirmCard tool={state.pending} onAnswer={sendText} />}
-          <Prompts title="Try saying" wrap styles={{ item: { padding: '4px 10px', maxWidth: '100%', whiteSpace: 'normal' } }}
-            items={queries.map((q, i) => ({ key: String(i), label: `${i + 1}. ${q.text}`, disabled: !live }))}
-            onItemClick={({ data }) => sendText(queries[Number(data.key)].text)} />
+          {started && (
+            <div ref={targets.chips}>
+              <Prompts styles={{ item: { padding: '4px 10px' } }} onItemClick={ask}
+                items={queries.map((q, i) => ({ key: String(i), label: <span title={q.text}>{q.label}</span>, disabled: !live }))} />
+            </div>
+          )}
+          {/* mic + typing sit right under the conversation so both stay in view together */}
+          <div ref={targets.sender}>
+            <Sender value={draft} onChange={setDraft} disabled={!live}
+              placeholder={state.micOn ? 'Listening… tap the mic to stop, or type here' : 'Tap the mic to talk, or type here (Enter to send)'}
+              onSubmit={(text) => { sendText(text); setDraft('') }}
+              prefix={
+                <Tooltip title={state.micOn ? 'Stop microphone' : 'Start microphone'}>
+                  <Button shape="circle" size="large" type={state.micOn ? 'primary' : 'default'} danger={state.micOn}
+                    icon={state.micOn ? <AudioMutedOutlined /> : <AudioOutlined />} disabled={!live} loading={micBusy}
+                    aria-label={state.micOn ? 'Stop microphone' : 'Start microphone'} aria-pressed={state.micOn}
+                    onClick={async () => { setMicBusy(true); await toggleMic(); setMicBusy(false) }} />
+                </Tooltip>
+              } />
+          </div>
         </Flex>
       </Col>
       <Col xs={24} lg={8}>
-        <Flex vertical gap={12}>
+        <Flex vertical gap={12} ref={targets.panel}>
           <Card size="small" title="Customer file">
             {state.customer ? <CustomerFile file={state.customer} /> : <Empty description="Ask about a customer" />}
           </Card>

@@ -1,4 +1,4 @@
-"""FastAPI app: GET /healthz, POST /api/reset, WS /ws, and the built frontend."""
+"""FastAPI app: GET /healthz, GET /api/customers, POST /api/reset, WS /ws, and the built frontend."""
 import asyncio
 import importlib
 import json
@@ -25,6 +25,19 @@ app = FastAPI(title="Saathi")
 @app.get("/healthz")
 async def healthz() -> dict:
     return {"ok": True, "brain": config.BRAIN}
+
+
+@app.get("/api/customers")
+async def customers() -> list[dict]:
+    """The officer's loan files for the sidebar, read live as saathi_officer so the stage matches what tools see."""
+    try:
+        rows = [c for c in await bank.clients() if c["file_id"]]
+        files = await asyncio.gather(*(bank.get_file(c["client_id"]) for c in rows))
+    except bank.FineractError as exc:
+        raise HTTPException(502, "The bank system did not answer") from exc
+    # no mobile or KYC fields here: the sidebar needs only what identifies the file
+    return [{"name": c["name"], "file_id": f["file_id"], "stage": f["stage"], "requested_amount_inr": f["requested_amount"]}
+            for c, f in zip(rows, files)]
 
 
 @app.post("/api/reset")
