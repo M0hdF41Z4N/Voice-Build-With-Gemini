@@ -39,7 +39,10 @@ export function CustomerFile({ file }) {
       { key: 'a', label: 'Requested', children: lakh(file.requested_amount_inr) },
       { key: 'm', label: 'Mobile', children: `•••• ${file.mobile_last4}` },
       { key: 't', label: 'Open tickets', children: file.open_tickets.length
-        ? file.open_tickets.map((t) => <Tag key={t.id} color="orange">{t.id}: {t.subject} ({t.opened_on})</Tag>)
+        ? <Flex vertical gap={4} align="start">
+            {/* Tag is nowrap by default; long subjects ran out of the side panel */}
+            {file.open_tickets.map((t) => <Tag key={t.id} color="orange" style={{ whiteSpace: 'normal', marginInlineEnd: 0 }}>{t.id}: {t.subject} ({t.opened_on})</Tag>)}
+          </Flex>
         : 'None' },
     ]} />
   )

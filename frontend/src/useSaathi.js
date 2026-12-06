@@ -118,8 +118,9 @@ export function useSaathi(code) {
       return dispatch({ type: 'mic', on: false })
     }
     try {
-      await startMic((chunk) => ws.current?.readyState === WebSocket.OPEN && ws.current.send(chunk))
-      dispatch({ type: 'mic', on: true })
+      if (await startMic((chunk) => ws.current?.readyState === WebSocket.OPEN && ws.current.send(chunk))) {
+        dispatch({ type: 'mic', on: true })
+      }
     } catch (err) {
       dispatch({ type: 'error', message: `Microphone unavailable: ${err.message}` })
       throw err

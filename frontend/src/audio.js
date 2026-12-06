@@ -1,15 +1,33 @@
 // Mic capture (PCM16 16 kHz mono) and playback (PCM16 24 kHz mono) with the Web Audio API.
 let mic = null // { ctx, stream }
+let micRun = 0 // bumped by every stopMic(): a start still awaiting permission or the worklet sees it and shuts itself down
 let playCtx = null
 let nextTime = 0
 const playing = new Set()
 
+function release({ ctx, stream }) {
+  stream.getTracks().forEach((t) => t.stop())
+  ctx.close()
+}
+
+// Resolves true once capturing, false if stopMic() or another startMic() ran while it was starting.
 export async function startMic(onChunk) {
+  stopMic() // two captures at once would orphan the first, which keeps streaming after "stop"
+  const run = micRun
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   })
   const ctx = new AudioContext({ sampleRate: 16000 })
-  await ctx.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url))
+  try {
+    await ctx.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url))
+  } catch (err) {
+    release({ ctx, stream })
+    throw err
+  }
+  if (run !== micRun) {
+    release({ ctx, stream })
+    return false
+  }
   const node = new AudioWorkletNode(ctx, 'pcm-capture')
   node.port.onmessage = (e) => {
     const f32 = e.data
@@ -22,12 +40,12 @@ export async function startMic(onChunk) {
   }
   ctx.createMediaStreamSource(stream).connect(node)
   mic = { ctx, stream }
+  return true
 }
 
 export function stopMic() {
-  if (!mic) return
-  mic.stream.getTracks().forEach((t) => t.stop())
-  mic.ctx.close()
+  micRun++
+  if (mic) release(mic)
   mic = null
 }
 
