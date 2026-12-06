@@ -1,0 +1,80 @@
+{
+  "notice": "SYNTHETIC DEMO DATA. These customers, numbers and documents are invented for the Saathi prototype. They are not real people.",
+  "customers": [
+    {
+      "first_name": "Ramesh",
+      "last_name": "Kumar",
+      "file_id": "HL-2026-0412",
+      "employment": "salaried",
+      "dob": "1987-06-15",
+      "mobile": "+919000004821",
+      "net_monthly_income": 120000,
+      "existing_emi": 15000,
+      "requested_amount": 4000000,
+      "tenure_months": 240,
+      "property_value": 5200000,
+      "credit_score": 762,
+      "address_differs": true,
+      "stage": "Documents pending",
+      "documents": [
+        {"doc_type": "pan", "period": null, "doc_date": "2026-10-28"},
+        {"doc_type": "aadhaar", "period": null, "doc_date": "2026-10-28"},
+        {"doc_type": "salary_slips", "period": "2026-08/2026-10", "doc_date": "2026-11-03"},
+        {"doc_type": "bank_statement", "period": "2026-05/2026-10", "doc_date": "2026-11-03"},
+        {"doc_type": "form16", "period": "2025-26", "doc_date": "2026-06-20"},
+        {"doc_type": "electricity_bill", "period": null, "doc_date": "2026-09-20"}
+      ]
+    },
+    {
+      "first_name": "Priya",
+      "last_name": "Sharma",
+      "file_id": "HL-2026-0398",
+      "employment": "salaried",
+      "dob": "1989-09-02",
+      "mobile": "+919000007315",
+      "net_monthly_income": 90000,
+      "existing_emi": 8000,
+      "requested_amount": 3000000,
+      "tenure_months": 240,
+      "property_value": 4000000,
+      "credit_score": 688,
+      "address_differs": false,
+      "stage": "Documents complete",
+      "documents": [
+        {"doc_type": "pan", "period": null, "doc_date": "2026-10-14"},
+        {"doc_type": "aadhaar", "period": null, "doc_date": "2026-10-14"},
+        {"doc_type": "salary_slips", "period": "2026-08/2026-10", "doc_date": "2026-11-05"},
+        {"doc_type": "bank_statement", "period": "2026-05/2026-10", "doc_date": "2026-11-05"},
+        {"doc_type": "form16", "period": "2025-26", "doc_date": "2026-06-18"},
+        {"doc_type": "form16", "period": "2024-25", "doc_date": "2025-06-17"}
+      ]
+    },
+    {
+      "first_name": "Fatima",
+      "last_name": "Sheikh",
+      "file_id": "HL-2026-0431",
+      "employment": "salaried",
+      "dob": "1990-02-10",
+      "mobile": "+919000002946",
+      "net_monthly_income": 150000,
+      "existing_emi": 0,
+      "requested_amount": 5000000,
+      "tenure_months": 240,
+      "property_value": 7000000,
+      "credit_score": 781,
+      "address_differs": false,
+      "stage": "Ready to submit",
+      "documents": [
+        {"doc_type": "pan", "period": null, "doc_date": "2026-11-10"},
+        {"doc_type": "aadhaar", "period": null, "doc_date": "2026-11-10"},
+        {"doc_type": "salary_slips", "period": "2026-08/2026-10", "doc_date": "2026-11-12"},
+        {"doc_type": "bank_statement", "period": "2026-05/2026-10", "doc_date": "2026-11-12"},
+        {"doc_type": "form16", "period": "2025-26", "doc_date": "2026-06-25"},
+        {"doc_type": "form16", "period": "2024-25", "doc_date": "2025-06-24"}
+      ]
+    }
+  ],
+  "tickets": [
+    {"id": "T-1042", "file_id": "HL-2026-0412", "subject": "Valuation visit reschedule request", "status": "open", "opened_on": "2026-12-02"}
+  ]
+}

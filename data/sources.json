@@ -1,0 +1,28 @@
+[
+  {
+    "id": "rbi-kyc",
+    "title": "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025",
+    "section": "Utility bill as proof of address",
+    "url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13141",
+    "anchors": [
+      "when the customer furnishes an OVD that does not have an updated address",
+      "utility bill which is not more than two months old"
+    ],
+    "out": "knowledge/rbi-kyc.md"
+  },
+  {
+    "id": "rbi-ltv",
+    "title": "Reserve Bank of India (Commercial Banks – Credit Facilities) Directions, 2025",
+    "section": "Housing loan LTV limits (quantum of loan)",
+    "url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13156",
+    "anchors": [
+      "The bank shall abide by the following Loan to Value (LTV) and Risk Weights (RWs)",
+      "Category of Loan",
+      "Up to ₹30 lakh",
+      "> 80 and ≤ 90",
+      "Above ₹30 lakh & up to ₹75 lakh",
+      "Above ₹75 lakh"
+    ],
+    "out": "knowledge/rbi-ltv.md"
+  }
+]

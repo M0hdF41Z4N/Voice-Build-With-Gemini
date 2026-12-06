@@ -1,0 +1,11 @@
+.git
+.env
+.venv
+.claude
+.qodo
+**/__pycache__
+.pytest_cache
+frontend/node_modules
+frontend/dist
+*.pptx
+*.pdf

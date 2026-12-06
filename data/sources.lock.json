@@ -1,0 +1,12 @@
+{
+  "rbi-kyc": {
+    "url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13141",
+    "sha256": "cbb4cdcce44141790cf7077f2d64f3ad190c0075cfe0f2ec466712fce6f2158b",
+    "fetched_at": "2026-12-06T13:23:38+00:00"
+  },
+  "rbi-ltv": {
+    "url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13156",
+    "sha256": "c602fea1a08a6640030060c0917abd734f1ecd8ed9b5a61cdf9361afea71bb78",
+    "fetched_at": "2026-12-06T13:23:38+00:00"
+  }
+}

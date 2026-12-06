@@ -1,0 +1,28 @@
+# Secrets: only .env.example (names, no values) is committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Submission decks and PDFs: large binaries the app doesn't need (delete these two lines to version them)
+*.pptx
+*.pdf
+
+# Docs stay on this machine; only the project README is committed.
+# prompt.md and knowledge/*.md are app inputs (the VM builds from the git clone), so they stay tracked.
+*.md
+!/README.md
+!/backend/prompt.md
+!/knowledge/*.md
+# Local tools and OS
+.claude/settings.local.json
+.DS_Store
+*.log
